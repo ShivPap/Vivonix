@@ -1,26 +1,202 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Design tokens (CLAUDE.md section 3). `live` is the only accent and only means live data or an active state. */
+@theme {
+  --color-night: #0f1a24;
+  --color-depth: #16232f;
+  --color-mist: #e6ebef;
+  --color-steel: #7a8794;
+  --color-live: #45c4d6;
+
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-readout), ui-monospace, monospace;
+
+  --tracking-display: -0.035em;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-night);
+  color: var(--color-mist);
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-night);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-mist);
+  color: var(--color-night);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-live);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Intro state, set by the inline script in the root layout before first paint. */
+html[data-intro="pending"] body {
+  overflow: hidden;
+}
+html[data-intro="pending"] [data-hide-during-intro] {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-hide-during-intro] {
+  transition: opacity 700ms ease;
+}
+
+@keyframes cue {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+@layer components {
+/*
+ * Wipe reveal: text is uncovered left to right behind a thin bar of light, like a scan.
+ * Replaces the scramble on large text. Driven by data-on; --d sets a stagger delay.
+ */
+.wipe {
+  position: relative;
+  display: block;
+  clip-path: inset(-0.2em 100% -0.2em 0);
+  transition: clip-path 0.26s cubic-bezier(0.6, 0, 0.4, 1);
+}
+.wipe::after {
+  content: "";
+  position: absolute;
+  top: -0.1em;
+  bottom: -0.1em;
+  left: 0;
+  width: 2px;
+  background: var(--color-mist);
+  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--color-mist) 60%, transparent);
+  opacity: 0;
+  transition: left 0.26s cubic-bezier(0.6, 0, 0.4, 1), opacity 0.2s;
+  pointer-events: none;
+}
+.wipe[data-on="true"] {
+  clip-path: inset(-0.2em -0.2em -0.2em 0);
+  transition: clip-path 0.9s cubic-bezier(0.7, 0, 0.15, 1) var(--d, 0ms);
+}
+.wipe[data-on="true"]::after {
+  left: calc(100% - 2px);
+  opacity: 0;
+  animation: wipe-bar 0.9s cubic-bezier(0.7, 0, 0.15, 1) var(--d, 0ms) both;
+  transition: left 0.9s cubic-bezier(0.7, 0, 0.15, 1) var(--d, 0ms);
+}
+@keyframes wipe-bar {
+  0% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Callout labels that come up from points in the 3D world. */
+.callout {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.callout-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 999px;
+  border: 1px solid var(--color-live);
+  pointer-events: none;
+}
+.callout-dot::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 999px;
+  background: var(--color-live);
+}
+.callout-dot::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-live);
+  opacity: 0;
+  animation: ping 2.2s ease-out infinite;
+}
+@keyframes ping {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wipe,
+  .wipe[data-on="true"] {
+    transition: none;
+  }
+  .wipe::after {
+    display: none;
+  }
+  .callout-dot::before {
+    animation: none;
+  }
+}
+
+/* Home story: the stepper owns the viewport (one gesture, one stop), so the page never scrolls. */
+html.story-lock,
+html.story-lock body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* A soft dark halo keeps story text readable when lit buildings pass behind it. */
+.story-text {
+  text-shadow: 0 1px 18px rgb(15 26 36 / 0.85), 0 0 2px rgb(15 26 36 / 0.6);
+}
+
+/* Home story panels: the glass fades in with the text and away while the camera travels. */
+.story-panel {
+  transition: opacity 500ms ease, transform 500ms ease;
+}
+article[data-on="false"] .story-panel {
+  opacity: 0;
+  transform: translateY(6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-panel {
+    transition: none;
+  }
 }

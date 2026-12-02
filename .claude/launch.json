@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vivonix",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "/Users/shiv/Documents/vivonix", "--", "--port", "3200"],
+      "port": 3200
+    }
+  ]
+}
