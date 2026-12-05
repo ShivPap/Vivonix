@@ -126,6 +126,70 @@ The hero is a real-time 3D scene, built in code inside the persistent canvas (se
 > - **Diagrams from the towers:** each zone landmark puts out a particle diagram (6.3 interiors), and the diagram shapeshifts into the next zone's as the camera moves. If the shapeshift ever looks wrong, set `SHAPESHIFT = false` in `components/canvas/ZoneDiagrams.tsx` for a plain retract-and-rise.
 > - **Inner pages** use the particle forms of 6.4 (`components/canvas/FormsWorld.tsx`): the Vixonix mark, the Palantir graph, the MongoDB layers, the ServiceNow ribbon, the zone diagrams and the journey. Sections switch forms as they scroll into the middle of the screen.
 > - Home text sits on smoked-glass panels for legibility over the full-frame city.
+
+> **Client decisions (2026-12-02, round 6). These update round 5:**
+> - **The build is slower still:** stop 0 to 1 takes about 13 seconds and always plays in full. Scrolling during it does nothing (it used to fast-forward).
+> - **No panels behind the text:** the opaque glass panels are gone. Readability comes from a soft vignette in the post pass, darkening the scene where the text sits, plus a dark halo on the letters.
+> - **No black-out glitch:** the transition pass no longer dissolves to black, and stops glide without the glitch. The pass keeps only light chromatic aberration and bands, used by the intro.
+> - **Shapeshift = the buildings themselves:** each zone landmark is built from floor slabs that move into a sculpture as the camera arrives. IdeaForge twists and blooms, AI Studio splits into offset layers, AI Foundry becomes a faceted crystal, and NeuralOrg becomes a rising spiral. Glowing floor plates show in the gaps. All four hold their forms on the platform map. The particle diagrams remain as a checkpoint: set `flags.zoneVisual = "particles"`, or check out the git tag `checkpoint-particle-diagrams`.
+> - Sun shadows run on the high tier only.
+
+> **Client decisions (2026-12-02, round 7):** the hero stop ("Introduction") shows only the headline and subheadline. The buttons and stats are gone, because the invitation to act comes once, at the end. The build takes 9 seconds and moves between stops 1.3 seconds. Never put `inert` on story text: a block under the cursor that turns inert swallows the rest of the scroll gesture and freezes the stepper. Use `pointer-events: none` instead.
+
+> **Round 8 (2026-12-02):**
+> - The stepper resets every time the home page is shown. Next keeps hidden pages alive with their effects paused, and a move cut off by leaving used to leave the controller "busy" for ever, so scrolling died after coming back.
+> - Coming back home in the same session lands on the Introduction (stop 1), not the unbuilt start.
+> - Jumps from the section list fly straight to the destination in one arc (`frame.move`), rather than racing through every stop in between.
+> - Fog distance follows the camera, so high and distant views never lose the city.
+
+> **Round 9 (2026-12-02):** wheel gestures (`lib/gesture.ts`, tested by `npm run test:gesture`) now break on a 120 ms silence, or a 60 ms one once momentum has faded, and on any reversal (momentum never reverses), so a gentle new scroll after a swipe is never swallowed. All move timings come from one `moveDuration()` in `useStepper.ts`. One stop takes 1.3 s and the build 9 s. Un-building takes 3 s, a jump takes 2 to 2.8 s, a jump from the start takes 5 s and a jump back to the start 3.2 s. Measured: no frames over 50 ms through the whole page on high tier.
+
+> **Round 10 (2026-12-02):**
+> - The home stepper no longer uses GSAP. GSAP's clock sleeps when idle and sometimes failed to wake for a new move, leaving it parked at 0%: the "frozen until I move the mouse" bug. Moves now run on `lib/tween.ts` (plain requestAnimationFrame). Don't reintroduce GSAP there.
+> - Jumps to or from the start go in two legs through the Introduction. The city builds (9 s) or comes apart (6 s) at its own pace, never squeezed into a flight.
+> - A start cue at the bottom says "Scroll to begin", then "Keep scrolling" once the build starts. It fades out as the Introduction arrives and is not shown again that visit.
+
+> **Zone pages (2026-12-03):**
+> - The four zone pages are built from `content/zonePages.ts` (spec section 8 copy) by `components/zones/ZonePageView.tsx`.
+> - The centrepiece is the zone's own landmark from the home city (`components/canvas/ZoneWorld.tsx`). Client direction: no repeating animation. It follows the continuous reading position (`frame.zoneProgress`). The page opens on the plain tower, and each capability read turns it a share further into the zone's sculpture while that capability's band of floors lights up (base first, climbing). The camera circles once over the page and rises with the band. Scrolling back plays it in reverse.
+> - Zone pages have no "Start with seven questions" block (client: unnecessary). They end on "Built on" and the previous/next zone links.
+> - Stats marked CONFIRM stay behind `showUnconfirmedStats`, so AI Studio's SLM-vs-LLM comparison only appears when it is on.
+> - The step descriptions in the IdeaForge journey, the SLM pipeline and the AI Foundry teams are short explanations written for the site. Confirm them with the client.
+
+> **Round 12 (2026-12-03):**
+> - The "Start with seven questions" block is removed from the zone, Zones and Partners pages. The assessment invitation stays at the end of the home page.
+> - Zone pages follow the Velogic zone page:
+>   - the zone's headline line and call to action ("Start ideating" and so on), then a titled set of capabilities, each with a one-sentence summary and the detail list;
+>   - the journey, pipeline, structure or architecture (NeuralOrg's four layers are new);
+>   - a compact close: call to action, "Built on" and the four zones, with this one marked.
+> - Zone scene extras, all tied to scrolling: a scan ring rides to the lit band; a data orbit circles it, speeding up while scrolling; the floors open a little while scrolling; the camera eases in on each capability.
+> - Every page except home has the ambient background (`AmbientWorld`): a floor grid with live data pulses and dust, travelling with the scroll.
+> - Page transition (`components/fx/PageEnter.tsx`, mounted in the layout): on every route change, a line of live light sweeps down and uncovers the page. The screen is never covered. It does not play on home or the first load.
+
+> **Round 13 (2026-12-04):** the client found the motion too aggressive ("don't make the screen shake; make cool things happen with the buildings").
+> - **Cameras are steady everywhere:**
+>   - home: the city barely follows the pointer and the sway is halved;
+>   - zone pages: no dolly in/out, no bobbing, only a slow turn over the whole page;
+>   - partner forms and the ambient background: minimal pointer parallax.
+> - **The buildings carry the motion:** on zone pages, the floors for the capability being read slide outward like drawers and light up (`uBand`, vertex shader), then settle back.
+> - **The Zones page uses the four real sculptures together** (`ZonesWorld`), not particles, with Velogic's Zones page copy ("Where AI innovation comes together", "Enter IdeaForge" and so on). The zone being read is lit and the others dim. Home, the Zones page and the zone pages now share one visual language. Partner pages keep the spec 6.4 particle forms.
+
+> **Round 14 (2026-12-04):**
+> - **Sculptures are solid** (client: the separated floors "looked broken"). Floors only turn, shift a little and change width, never part vertically.
+>   - Forms: IdeaForge twists; AI Studio is offset stacked trays; AI Foundry is a faceted crystal; NeuralOrg winds as it rises.
+>   - On zone pages, the floors being read swell slightly and light up, staying attached.
+> - **Zones page journey:** a vertical list in the text column. The sculptures dim and the background darkens behind it, so it reads cleanly.
+> - **New pages:** Services, Industries and About (`content/company.ts`), Contact (`ContactForm`) and the readiness assessment (`components/assessment`, scored by `lib/assessmentScore.ts`).
+> - **Copy to confirm with the client:** service and industry descriptions; About's "how we engage" steps; the assessment's advice lines and scoring weights.
+> - **Submissions are still an open item (section 10, item 7):** the contact form and "Send this report to Vixonix" open the visitor's email app, addressed to info@vixonix.ca. Swap `deliver()` in `ContactForm.tsx`, and the mailto in `Assessment.tsx`, once a form service or CRM is chosen.
+
+> **Round 15 (2026-12-04):**
+> - **About page removed** (client), along with its menu and footer links. Sitemap: home, zones (4), services, industries, partners (2), assessment, contact.
+> - **Partners overview:** the Palantir / Vixonix / ServiceNow rows before the partner panels are removed as redundant.
+> - **Services and Industries now carry the Velogic content** (`content/company.ts`):
+>   - **Services:** "AI capability blocks built to stack", six capabilities as tabs, then Vixonix's own platform services.
+>   - **Industries:** "AI transformation across every industry", Velogic's nine industries with three use cases each and a filter, plus a line on insurance, the public sector and logistics.
+> - **Adapted from Velogic:** the "zero platform licenses" and "no new infrastructure cost" claims are dropped. Velogic's use-case figures are behind `showUnconfirmedStats`.
 - Leaving the hero, the camera flies into the zones tour (section 7, item 2), with the transition pass (6.5) marking the crossing. The four zones are four districts of the city, each with a glass landmark tower.
 - Captions: not used (client decision).
 - **Loader (replaces 6.2's point-assembly intro):** construction guides and corner brackets draw in, a fine line traces the V as real loading progresses, points of light fill it behind the line, it flashes at 100, then the camera dives through the V into the city while the light bursts past.

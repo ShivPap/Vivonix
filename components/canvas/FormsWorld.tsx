@@ -158,8 +158,8 @@ export function FormsWorld() {
 
     if (group.current) {
       // A gentle sway rather than a full turn, so flat forms never go edge-on.
-      group.current.rotation.y = Math.sin(time * 0.22) * 0.45 + frame.pointer.x * 0.25;
-      group.current.rotation.x = -frame.pointer.y * 0.12;
+      group.current.rotation.y = Math.sin(time * 0.12) * 0.3 + frame.pointer.x * 0.06;
+      group.current.rotation.x = -frame.pointer.y * 0.03;
       group.current.scale.setScalar(1 - 0.35 * wide.current);
     }
 

@@ -20,7 +20,7 @@ export type Stop = {
   station: Station;
   /** Seconds the camera takes to travel into this stop from the previous one. */
   duration: number;
-  /** Fire the glitch transition while travelling into this stop. */
+  /** Fire the glitch transition while travelling into this stop (off: the client found it jarring). */
   glitch: boolean;
 };
 
@@ -31,18 +31,18 @@ export type Stop = {
  */
 export const stops: Stop[] = [
   { id: "intro", label: "Start", station: { kind: "hero" }, duration: 0, glitch: false },
-  // The first scroll builds the city and turns it real. It is slow on purpose (client request).
-  { id: "hero", label: "Vixonix", station: { kind: "hero" }, duration: 7.5, glitch: false },
-  { id: "zones", label: "Four zones", station: { kind: "overview" }, duration: 1.9, glitch: true },
+  // The first scroll builds the city and turns it real. Slow on purpose (client request).
+  { id: "hero", label: "Introduction", station: { kind: "hero" }, duration: 9, glitch: false },
+  { id: "zones", label: "Four zones", station: { kind: "overview" }, duration: 1.3, glitch: false },
   ...zoneStories.map<Stop>((z, k) => ({
     id: z.slug,
     label: z.name,
     station: { kind: "zone", zone: k },
-    duration: 1.8,
+    duration: 1.3,
     glitch: false,
   })),
-  { id: "platform", label: "How it connects", station: { kind: "architecture" }, duration: 1.9, glitch: true },
-  { id: "begin", label: "Get started", station: { kind: "outro" }, duration: 1.9, glitch: true },
+  { id: "platform", label: "How it connects", station: { kind: "architecture" }, duration: 1.3, glitch: false },
+  { id: "begin", label: "Get started", station: { kind: "outro" }, duration: 1.3, glitch: false },
 ];
 
 export const LAST_STOP = stops.length - 1;

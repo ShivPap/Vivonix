@@ -14,6 +14,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { CITY_RADIUS, ZONE_CAMERA_DIST, city, closeUpDirections, journeyPaths, landmarks, type Tower } from "@/lib/city";
 import { LAST_STOP, arrivedAt, stops } from "@/lib/tour";
 import { zoneStories } from "@/content/story";
+import { flags } from "@/content/flags";
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import { frame, useStore } from "@/lib/store";
 import { easeInOutCubic, easeOutCubic, range, rng, smoothstep } from "@/lib/random";
@@ -233,7 +234,14 @@ export function HomeWorld() {
 
     // Story position: the stepper tweens the target; the scene follows it closely.
     const target = introDone ? frame.storyTarget : 0;
-    if (frame.snap || frame.jump) {
+    const mv = frame.move;
+    const jumping = introDone && mv.active;
+    if (jumping) {
+      // A jump across several stops: leave the old stop in the first half, settle into the new
+      // one in the second, so nothing in between flashes past.
+      const dir = Math.sign(mv.to - mv.from);
+      s.pos = mv.t < 0.5 ? mv.from + dir * mv.t : mv.to - dir * (1 - mv.t);
+    } else if (frame.snap || frame.jump) {
       s.pos = target;
       frame.jump = false;
     } else {
@@ -242,7 +250,10 @@ export function HomeWorld() {
     }
     frame.storyEased = s.pos;
     const pos = s.pos;
-    const p = THREE.MathUtils.clamp(pos, 0, 1);
+    // The city build follows the jump's own progress when a jump starts or ends in the hero.
+    const p = jumping
+      ? THREE.MathUtils.lerp(THREE.MathUtils.clamp(mv.from, 0, 1), THREE.MathUtils.clamp(mv.to, 0, 1), mv.t)
+      : THREE.MathUtils.clamp(pos, 0, 1);
     const after = pos > 1;
     const aspect = size.width / size.height;
     const narrow = aspect < 0.9;
@@ -258,8 +269,9 @@ export function HomeWorld() {
     windowUniforms.uWindows.value = 0.14 + 0.86 * smoothstep(0.36, 0.5, p);
 
     // Pointer: gentle tilt of the whole city at every stage.
-    s.tiltX = THREE.MathUtils.damp(s.tiltX, frame.pointer.y * 0.05, 3, delta);
-    s.tiltY = THREE.MathUtils.damp(s.tiltY, frame.pointer.x * 0.09, 3, delta);
+    // Only a hint of response to the pointer: the city should feel solid, never wobble.
+    s.tiltX = THREE.MathUtils.damp(s.tiltX, frame.pointer.y * 0.012, 1.5, delta);
+    s.tiltY = THREE.MathUtils.damp(s.tiltY, frame.pointer.x * 0.025, 1.5, delta);
     tilt.current?.rotation.set(s.tiltX, s.tiltY, 0);
 
     const cityRot = -0.55 + p * 0.95 + Math.sin(time * 0.12) * 0.03;
@@ -282,8 +294,7 @@ export function HomeWorld() {
     const fogCol = scene.fog as THREE.Fog | null;
     if (fogCol) {
       fogCol.color.copy(nightColor).lerp(HORIZON, dawn);
-      fogCol.near = 14 - dawn * 2;
-      fogCol.far = 36 - dawn * 8;
+      // near/far are set after the camera, so the fog follows the camera's distance.
     }
     if (scene.background instanceof THREE.Color) scene.background.copy(fogCol?.color ?? nightColor);
     if (sun.current && cityGroup.current) {
@@ -315,6 +326,15 @@ export function HomeWorld() {
       }
     });
     if (closeAmt < 0.05) closeZone = -1;
+
+    // Landmark shapeshift: each zone's building turns into its sculpture as the camera
+    // arrives, and back into a tower as it leaves. All four hold their forms over the map.
+    const morphs = spreadUniforms.uMorph.value;
+    const shapeshift = flags.zoneVisual === "models";
+    zoneAt.forEach((a, z) => {
+      const goal = shapeshift ? Math.max(a, archAt * 0.9) : 0;
+      morphs[z] = THREE.MathUtils.damp(morphs[z], goal, goal > morphs[z] ? 1.5 : 2.5, delta);
+    });
 
     const built = after || p > 0.4;
     const hv = frame.hovered;
@@ -366,7 +386,8 @@ export function HomeWorld() {
       const core = coreRefs.current[i];
       if (core) core.visible = !real;
       const rm = realRefs.current[i];
-      if (rm) rm.castShadow = real;
+      // A shapeshifting landmark's shadow would show its tower shape, so it casts none then.
+      if (rm) rm.castShadow = real && !(tower.landmark >= 0 && spreadUniforms.uMorph.value[tower.landmark] > 0.05);
       if (tower.material === "glass") {
         const lit = 0.2 + smoothstep(0.36, 0.5, p) * 0.45;
         coreMats[i].color.set(MIST).multiplyScalar(lit + Math.sin(time * 1.3 + i) * 0.08);
@@ -376,7 +397,9 @@ export function HomeWorld() {
     // Hover highlight: a live outline and a climbing ring on the tower under the pointer.
     const hi = lastHovered.current;
     const hg = hi >= 0 ? towerRefs.current[hi] : null;
-    const hk = hi >= 0 ? hoverAmt[hi] : 0;
+    // Outlines follow the tower shape, so they skip a landmark mid-shapeshift.
+    const hMorph = hi >= 0 && city.towers[hi].landmark >= 0 ? spreadUniforms.uMorph.value[city.towers[hi].landmark] : 0;
+    const hk = hi >= 0 ? hoverAmt[hi] * (1 - Math.min(1, hMorph * 4)) : 0;
     if (hoverLines.current) {
       hoverLines.current.visible = !!hg && hk > 0.01;
       hoverMat.opacity = hk;
@@ -395,8 +418,10 @@ export function HomeWorld() {
     // always clear which building the camera is on.
     const lm = closeZone >= 0 ? landmarks[closeZone] : -1;
     const lg = lm >= 0 ? towerRefs.current[lm] : null;
-    placeScan(scanRefs.current[1], scanMats[1], lg, lm, (time * 0.35) % 1, closeAmt);
-    placeScan(scanRefs.current[2], scanMats[2], lg, lm, (time * 0.35 + 0.5) % 1, closeAmt);
+    // Rings follow the tower's outline, so they only show while it has not shapeshifted.
+    const ringAmt = closeAmt * (lm >= 0 && flags.zoneVisual === "models" ? 0 : 1);
+    placeScan(scanRefs.current[1], scanMats[1], lg, lm, (time * 0.35) % 1, ringAmt);
+    placeScan(scanRefs.current[2], scanMats[2], lg, lm, (time * 0.35 + 0.5) % 1, ringAmt);
     if (focusRing.current && focusRingMat.current) {
       const fr = focusRing.current;
       fr.visible = !!lg && closeAmt > 0.02;
@@ -480,7 +505,14 @@ export function HomeWorld() {
 
     // Camera: glide from stop to stop, arcing over the city on longer moves.
     const grp = cityGroup.current;
-    if (pos <= 1 || !grp) {
+    if (jumping && grp) {
+      // One arc straight from the start station to the destination, rising with the distance.
+      stationCamera(mv.from, grp, narrow, tA, lA, p);
+      stationCamera(mv.to, grp, narrow, tB, lB, p);
+      camPos.lerpVectors(tA, tB, mv.t);
+      camLook.lerpVectors(lA, lB, mv.t);
+      camPos.y += Math.sin(Math.PI * mv.t) * Math.min(3.5, 1 + tA.distanceTo(tB) * 0.18);
+    } else if (pos <= 1 || !grp) {
       heroCamera(p, narrow, camPos, camLook);
     } else {
       const seg = Math.min(LAST_STOP - 1, Math.floor(pos));
@@ -491,7 +523,7 @@ export function HomeWorld() {
       camLook.lerpVectors(lA, lB, f);
       if (tA.distanceTo(tB) > 2) camPos.y += Math.sin(Math.PI * f) * 1.2;
       // A slow sway while you read, so the world never freezes.
-      const sway = Math.sin(time * 0.13) * 0.06;
+      const sway = Math.sin(time * 0.08) * 0.025;
       const dx = camPos.x - camLook.x;
       const dz = camPos.z - camLook.z;
       camPos.x = camLook.x + dx * Math.cos(sway) - dz * Math.sin(sway);
@@ -504,6 +536,14 @@ export function HomeWorld() {
     }
     camera.position.copy(camPos);
     camera.lookAt(camLook);
+
+    // Fog starts beyond the city whatever the camera's distance, so high or distant views never
+    // lose the buildings, while the far land still fades into the horizon.
+    if (fogCol) {
+      const toCity = camPos.distanceTo(spreadUniforms.uSpreadCenter.value);
+      fogCol.near = Math.max(12, toCity - 2) - dawn * 2;
+      fogCol.far = Math.max(36, toCity + 22) - dawn * 8;
+    }
 
     // Composition: the scene sits beside the text (right on wide screens, above on narrow ones).
     const compose = Math.max(easeInOutCubic(range(p, 0.85, 0.97)), after ? 1 : 0);
@@ -520,6 +560,9 @@ export function HomeWorld() {
     cam.updateMatrixWorld();
 
     writeAnchors(cam, size.width, size.height);
+
+    // Darken the scene behind the text once there is text on screen.
+    frame.vignette = compose * (pos < 0.5 ? 0 : 1);
 
     // Transition pass: a glitch while the camera travels into a chapter.
     const seg = Math.floor(pos);
@@ -539,7 +582,8 @@ export function HomeWorld() {
     city.towers.forEach((t, i) => {
       const g = towerRefs.current[i];
       if (!g) return;
-      put(`t${i}`, g.localToWorld(v1.set(0, t.height + 0.04, 0)));
+      const lift = t.landmark >= 0 ? spreadUniforms.uMorph.value[t.landmark] * 0.15 : 0;
+      put(`t${i}`, g.localToWorld(v1.set(0, t.height + 0.04 + lift, 0)));
     });
     const grp = cityGroup.current;
     if (!grp) return;
@@ -555,6 +599,8 @@ export function HomeWorld() {
       const cam = camera as THREE.PerspectiveCamera;
       cam.clearViewOffset();
       frame.transition = 0;
+      frame.vignette = 0;
+      spreadUniforms.uMorph.value.fill(0);
       const f = scene.fog as THREE.Fog | null;
       if (f) {
         f.color.copy(nightColor);
@@ -591,7 +637,7 @@ export function HomeWorld() {
         </mesh>
         <lineSegments geometry={gridGeom} material={gridMat} position-y={0.012} raycast={NO_RAYCAST} />
         <CityGround materials={materials} />
-        <ZoneDiagrams />
+        {flags.zoneVisual === "particles" ? <ZoneDiagrams /> : null}
         <mesh ref={focusRing} rotation-x={-Math.PI / 2} visible={false} raycast={NO_RAYCAST}>
           <ringGeometry args={[0.96, 1, 96]} />
           <meshBasicMaterial
@@ -782,12 +828,19 @@ const lA = new THREE.Vector3();
 const lB = new THREE.Vector3();
 
 /** Camera position and target for a stop, in world space. */
-function stationCamera(index: number, group: THREE.Object3D, narrow: boolean, pos: THREE.Vector3, look: THREE.Vector3) {
+function stationCamera(
+  index: number,
+  group: THREE.Object3D,
+  narrow: boolean,
+  pos: THREE.Vector3,
+  look: THREE.Vector3,
+  heroP?: number,
+) {
   const station = stops[index].station;
   const far = narrow ? 2.1 : 1;
   switch (station.kind) {
     case "hero":
-      heroCamera(index === 0 ? 0 : 1, narrow, pos, look);
+      heroCamera(heroP ?? (index === 0 ? 0 : 1), narrow, pos, look);
       return; // already in world space
     case "overview":
       pos.set(0, 10.5 * far, 12.5 * far);
@@ -798,8 +851,10 @@ function stationCamera(index: number, group: THREE.Object3D, narrow: boolean, po
       const t = city.towers[landmarks[station.zone]];
       const [dx, dz] = closeUpDirections[station.zone];
       const dist = zoneDist(narrow);
-      pos.set(t.x + dx * dist, zoneCamY(t.height, narrow), t.z + dz * dist);
-      look.set(t.x, t.height * (narrow ? 0.72 : 0.58), t.z);
+      // Framed for the sculpture the tower becomes, which stands taller than the tower.
+      const hs = t.height + 0.4;
+      pos.set(t.x + dx * dist * 1.08, zoneCamY(hs, narrow), t.z + dz * dist * 1.08);
+      look.set(t.x, hs * (narrow ? 0.66 : 0.52), t.z);
       break;
     }
     case "architecture":
@@ -872,49 +927,69 @@ function buildTowerGeometry(tower: Tower, index: number) {
  * The realistic building revealed by the spread: sharp-edged tiers on a podium, rooftop plant,
  * and a crown and spire on zone landmarks. Facade detail comes from the facade shader.
  */
-function buildRealGeometry(tower: Tower, index: number) {
-  const parts: THREE.BufferGeometry[] = [];
+export function buildRealGeometry(tower: Tower, index: number) {
+  type Part = { g: THREE.BufferGeometry; cy: number; f: number };
+  const parts: Part[] = [];
   const r = rng(7000 + index);
+  const isLandmark = tower.landmark >= 0;
   // Shape: most towers are boxes; some tall ones are round or octagonal, like real skylines.
   const pick = r();
-  const shape = tower.landmark >= 0 || tower.height < 1.2 ? 0 : pick < 0.24 ? 1 : pick < 0.4 ? 2 : 0;
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+  const shape = isLandmark || tower.height < 1.2 ? 0 : pick < 0.24 ? 1 : pick < 0.4 ? 2 : 0;
+  const H = tower.height;
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, slab?: { cy: number; f: number }) => {
     const g = new THREE.BoxGeometry(w, h, d);
     g.translate(x, y + h / 2, z);
-    parts.push(g);
+    parts.push({ g, cy: slab ? slab.cy : -1, f: slab ? slab.f : 0 });
   };
   const tierGeom = (w: number, h: number, d: number, y: number) => {
+    if (isLandmark) {
+      // Landmarks are stacked floor slabs, so they can shapeshift (see cityMaterials SLAB_GLSL).
+      const n = Math.max(1, Math.round(h / 0.22));
+      const sh = h / n;
+      for (let k = 0; k < n; k++) {
+        const y0 = y + k * sh;
+        box(w, sh, d, 0, y0, 0, { cy: y0 + sh / 2, f: (y0 + sh / 2) / H });
+      }
+      return;
+    }
     if (shape === 0) return box(w, h, d, 0, y, 0);
     const rad = Math.min(w, d) * 0.53;
     const g = new THREE.CylinderGeometry(rad, rad, h, shape === 1 ? 40 : 8, 1);
     if (shape === 2) g.rotateY(Math.PI / 8);
     g.translate(0, y + h / 2, 0);
-    parts.push(g);
+    parts.push({ g, cy: -1, f: 0 });
   };
   const base = tower.tiers[0];
-  if (tower.height > 0.9) box(base.w * 1.08, 0.1, base.d * 1.08, 0, 0, 0);
+  if (H > 0.9) box(base.w * 1.08, 0.1, base.d * 1.08, 0, 0, 0, isLandmark ? { cy: 0.05, f: 0 } : undefined);
   tower.tiers.forEach((t) => tierGeom(t.w, t.h, t.d, t.y));
   const top = tower.tiers[tower.tiers.length - 1];
   const roof = top.y + top.h;
+  const topSlab = isLandmark ? { cy: roof - 0.11, f: (roof - 0.11) / H } : undefined;
   const plantW = shape === 0 ? top.w * 0.42 : top.w * 0.34;
-  box(plantW, 0.05, top.d * 0.32, shape === 0 ? top.w * 0.14 : 0, roof, shape === 0 ? -top.d * 0.12 : 0);
-  if (tower.landmark >= 0) {
-    box(top.w * 0.52, 0.16, top.d * 0.52, 0, roof, 0);
-    box(0.018, 0.62, 0.018, 0, roof + 0.16, 0);
-  } else if (tower.height > 2) {
+  box(plantW, 0.05, top.d * 0.32, shape === 0 ? top.w * 0.14 : 0, roof, shape === 0 ? -top.d * 0.12 : 0, topSlab);
+  if (isLandmark) {
+    box(top.w * 0.52, 0.16, top.d * 0.52, 0, roof, 0, topSlab);
+    box(0.018, 0.62, 0.018, 0, roof + 0.16, 0, topSlab);
+  } else if (H > 2) {
     box(0.012, 0.3, 0.012, -top.w * 0.2, roof, top.d * 0.16);
   }
-  // Boxes are non-indexed-compatible only if all parts match; normalise to non-indexed.
-  const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g));
+  const flat = parts.map((p) => (p.g.index ? p.g.toNonIndexed() : p.g));
+  // Per-vertex slab data, matching each part's vertex count.
+  const slab: number[] = [];
+  flat.forEach((g, i) => {
+    for (let v = 0; v < g.attributes.position.count; v++) slab.push(parts[i].cy, parts[i].f);
+  });
   const merged = mergeGeometries(flat)!;
-  parts.forEach((g) => g.dispose());
+  parts.forEach((p) => p.g.dispose());
   flat.forEach((g) => g.dispose());
   const n = merged.attributes.position.count;
   const fill = (v: number) => new THREE.BufferAttribute(new Float32Array(n).fill(v), 1);
   merged.setAttribute("aSeed", fill(index + 1));
-  merged.setAttribute("aKind", fill(tower.landmark >= 0 ? 1 : 0));
-  merged.setAttribute("aTop", fill(tower.height));
+  merged.setAttribute("aKind", fill(isLandmark ? 1 : 0));
+  merged.setAttribute("aTop", fill(H));
   merged.setAttribute("aShape", fill(shape === 0 ? 0 : 1));
+  merged.setAttribute("aZone", fill(isLandmark ? tower.landmark : -1));
+  merged.setAttribute("aSlab", new THREE.BufferAttribute(new Float32Array(slab), 2));
   return merged;
 }
 

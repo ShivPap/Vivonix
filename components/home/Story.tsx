@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { flags } from "@/content/flags";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { hero } from "@/content/hero";
-import { architecture, heroStats, outro, zoneStories, zonesIntro } from "@/content/story";
+import { architecture, outro, zoneStories, zonesIntro } from "@/content/story";
 import { site } from "@/content/site";
 import { ButtonLink } from "@/components/layout/Button";
 import { Logo } from "@/components/layout/Logo";
@@ -82,6 +81,7 @@ function LiveStory() {
     <section aria-label="Vixonix home" className="relative h-[100svh]">
       <a
         href="#hero"
+        data-hide-during-intro
         className="absolute left-4 top-20 z-30 rounded-[3px] px-2 py-1 text-sm text-steel underline decoration-steel/40 underline-offset-4 transition-opacity hover:text-mist sm:left-8"
         style={{ opacity: view.index === 0 ? 1 : 0, pointerEvents: view.index === 0 ? "auto" : "none" }}
         tabIndex={view.index === 0 ? 0 : -1}
@@ -109,7 +109,6 @@ function LiveStory() {
               }}
               className={active ? "relative" : "sr-only"}
               data-on={active && view.on ? "true" : "false"}
-              inert={active ? !view.on : undefined}
             >
               <StopContent id={s.id} on={active && view.on} />
             </article>
@@ -117,20 +116,21 @@ function LiveStory() {
         })}
       </div>
 
+      <StartCue />
       <StoryIndicator onJump={(k) => goTo(k)} onStep={step} />
     </section>
   );
 }
 
 /**
- * Text sits on a pane of smoked glass, so it stays readable over the lit city behind it
- * (the scene now fills the frame out to the horizon).
+ * Text sits straight on the scene. A soft vignette in the post pass darkens the city behind it
+ * and a dark halo outlines the letters, so it stays readable without panels covering the view.
  */
 function Panel({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-3 pb-6 sm:px-8 sm:pb-12 lg:pr-48">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-10 sm:px-8 sm:pb-14 lg:pr-48">
       <div
-        className={`story-panel pointer-events-auto rounded-[4px] border border-steel/15 bg-night/60 p-5 backdrop-blur-md sm:p-8 ${wide ? "max-w-[46rem]" : "max-w-[38rem]"}`}
+        className={`story-text story-panel pointer-events-auto ${wide ? "max-w-[46rem]" : "max-w-[38rem]"}`}
       >
         {children}
       </div>
@@ -142,14 +142,15 @@ const linkClass = "text-mist underline decoration-steel/50 underline-offset-4 ho
 
 function StopContent({ id, on }: { id: string; on: boolean }) {
   if (id === "intro") {
-    return <ScrollCue on={on} />;
+    // The visible prompt is the StartCue below; this is for screen readers.
+    return <p className="sr-only">Scroll, swipe or use the arrow keys to move through the page.</p>;
   }
 
   if (id === "hero") {
-    const stats = heroStats.filter((s) => !s.confirm || flags.showUnconfirmedStats);
+    // The introduction only: the invitations to act come once, at the end of the page.
     return (
       <Panel wide>
-        <h1 id="hero-heading" className="text-[2.3rem] font-semibold leading-[0.98] tracking-display sm:text-6xl lg:text-[4.4rem]">
+        <h1 id="hero-heading" className="text-[2.3rem] font-semibold leading-[0.98] tracking-display sm:text-6xl lg:text-[4.6rem]">
           <Wipe on={on} as="span">Connect your data.</Wipe>
           <Wipe on={on} delay={140} as="span">Decide with AI.</Wipe>
           <Wipe on={on} delay={280} as="span">Get the work done.</Wipe>
@@ -157,23 +158,6 @@ function StopContent({ id, on }: { id: string; on: boolean }) {
         <Wipe on={on} delay={480} as="p" className="mt-5 max-w-[60ch] text-base text-steel sm:text-lg">
           {hero.subheadline}
         </Wipe>
-        <Wipe on={on} delay={640} className="mt-7">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href={hero.primary.href}>{hero.primary.label}</ButtonLink>
-            <ButtonLink href={hero.secondary.href} variant="secondary">
-              {hero.secondary.label}
-            </ButtonLink>
-          </div>
-        </Wipe>
-        <dl className="mt-8 flex gap-10 border-t border-steel/20 pt-5">
-          {stats.map((s, i) => (
-            <Wipe key={s.label} on={on} delay={780 + i * 90}>
-              <dt className="sr-only">{s.label}</dt>
-              <dd className="text-3xl font-semibold tracking-display tabular-nums sm:text-4xl">{s.value}</dd>
-              <dd aria-hidden="true" className="mt-1 text-sm text-steel">{s.label}</dd>
-            </Wipe>
-          ))}
-        </dl>
       </Panel>
     );
   }
@@ -251,7 +235,7 @@ function StopContent({ id, on }: { id: string; on: boolean }) {
   // Get started: the end of the page is one composed frame, with the footer built in.
   return (
     <div className="mx-auto flex min-h-[100svh] w-full max-w-[1440px] flex-col justify-end px-3 pb-6 pt-28 sm:px-8 sm:pb-10 lg:pr-48">
-      <div className="story-panel pointer-events-auto rounded-[4px] border border-steel/15 bg-night/70 p-5 backdrop-blur-md sm:p-8">
+      <div className="story-text story-panel pointer-events-auto">
       <div className="max-w-[44rem]">
         <Wipe on={on} as="h2" className="text-[2.8rem] font-semibold leading-[0.95] tracking-display sm:text-8xl">
           {outro.title}
@@ -305,16 +289,50 @@ function StopContent({ id, on }: { id: string; on: boolean }) {
   );
 }
 
-function ScrollCue({ on }: { on: boolean }) {
+/** Until the first section has been reached once, newcomers are told how the page moves. */
+let startCueDone = false;
+
+/**
+ * The scroll prompt for newcomers: "Scroll to begin" on arrival, "Keep scrolling" once the city
+ * starts building, gone as the camera reaches the Introduction, and not shown again that visit.
+ */
+function StartCue() {
+  const [state, setState] = useState<{ show: boolean; started: boolean }>({ show: !startCueDone, started: false });
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (startCueDone) return;
+    let raf = 0;
+    const tick = () => {
+      const pos = frame.storyEased;
+      const ready = useStore.getState().introPhase === "done";
+      // Fade out over the last part of the build, so it is gone as the headline arrives.
+      const fade = 1 - Math.min(1, Math.max(0, (pos - 0.82) / 0.14));
+      if (box.current) box.current.style.opacity = ready ? String(fade) : "0";
+      if (pos >= 0.97) {
+        startCueDone = true;
+        setState({ show: false, started: true });
+        return;
+      }
+      const started = pos > 0.002;
+      setState((v) => (v.started === started ? v : { show: true, started }));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  if (!state.show) return null;
   return (
     <div
+      ref={box}
       aria-hidden="true"
       data-hide-during-intro
-      className="pointer-events-none mb-10 flex flex-col items-center gap-3 transition-opacity duration-700"
-      style={{ opacity: on ? 1 : 0 }}
+      className="story-text pointer-events-none fixed inset-x-0 bottom-8 z-30 flex flex-col items-center gap-3 transition-opacity duration-300 sm:bottom-10"
+      style={{ opacity: 0 }}
     >
-      <span className="text-sm text-steel">Scroll to begin</span>
-      <span className="relative block h-10 w-px overflow-hidden bg-steel/25">
+      <span key={state.started ? "keep" : "begin"} className="animate-[cue-text_600ms_ease-out] text-sm text-mist/90 sm:text-base">
+        {state.started ? "Keep scrolling" : "Scroll to begin"}
+      </span>
+      <span className="relative block h-10 w-px overflow-hidden bg-steel/30">
         <span className="absolute inset-x-0 top-0 h-4 animate-[cue_1.8s_ease-in-out_infinite] bg-mist" />
       </span>
     </div>

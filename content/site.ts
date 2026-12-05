@@ -12,7 +12,6 @@ export const site = {
     { label: "Services", href: "/services" },
     { label: "Industries", href: "/industries" },
     { label: "Partners", href: "/partners" },
-    { label: "About", href: "/about" },
   ] satisfies NavItem[],
   cta: { label: "Book a consultation", href: "/contact" },
   footerNav: [
@@ -38,7 +37,6 @@ export const site = {
         { label: "Services", href: "/services" },
         { label: "Industries", href: "/industries" },
         { label: "Readiness assessment", href: "/assessment" },
-        { label: "About", href: "/about" },
         { label: "Contact", href: "/contact" },
       ],
     },

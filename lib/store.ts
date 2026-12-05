@@ -35,6 +35,10 @@ type State = {
   /** Scenes currently on screen (drives pausing the render loop). */
   visibleScenes: Record<string, boolean>;
   setSceneVisible: (id: string, visible: boolean) => void;
+
+  /** Zone pages: which zone's sculpture the zone scene shows (0..3). */
+  zonePage: number;
+  setZonePage: (z: number) => void;
 };
 
 export const useStore = create<State>((set, get) => ({
@@ -74,6 +78,8 @@ export const useStore = create<State>((set, get) => ({
         return { scenes };
       });
   },
+  zonePage: 0,
+  setZonePage: (zonePage) => set((s) => (s.zonePage === zonePage ? s : { zonePage })),
   visibleScenes: {},
   setSceneVisible: (id, visible) =>
     set((s) =>
@@ -104,10 +110,20 @@ export const frame = {
   storyTarget: 0,
   /** Eased story position, written by the scene, read by DOM layers so text stays in step. */
   storyEased: 0,
+  /** A jump across several stops: the scene flies straight from `from` to `to` as t goes 0..1. */
+  move: { active: false, from: 0, to: 0, t: 0 },
   /** Set to jump the camera straight to storyTarget (hash links, skip intro). */
   jump: false,
+  /** Darkening where page text sits (post pass), 0..1. Set by scenes that put text over them. */
+  vignette: 0,
   /** Inner pages: which particle form the page is showing (see lib/forms.ts). */
   form: "mark" as string,
+  /**
+   * Zone pages: continuous reading position in sections (0 = opening, 1..caps = capabilities,
+   * fractions in between), and how many capability sections the page has.
+   */
+  zoneProgress: 0,
+  zoneCaps: 4,
   /** The section in view has wide text: the form moves further aside and shrinks. */
   formWide: false,
   /** Tower under the pointer, or -1. */

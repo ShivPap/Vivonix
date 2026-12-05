@@ -28,42 +28,7 @@ export function PartnersOverview() {
         </div>
       </FormSection>
 
-      <section aria-labelledby="equation">
-        <h2 id="equation" className="sr-only">
-          {o.equationTitle}
-        </h2>
-        {o.equation.map((e, i) => (
-          <FormSection key={e.name} form={e.form} className={tall}>
-            <div className={col}>
-              <Reveal as="p" className="text-sm text-steel">
-                {i === 0 ? o.equationTitle : "plus"}
-              </Reveal>
-              <Reveal as="p" delay={120} className="mt-2 text-[3rem] font-semibold leading-[0.95] tracking-display sm:text-7xl">
-                {e.name}
-              </Reveal>
-              <Reveal as="p" delay={260} className="mt-4 text-xl text-mist/90">
-                {e.role}
-              </Reveal>
-              {i === o.equation.length - 1 ? (
-                <Reveal as="p" delay={400} className="mt-8 text-steel sm:text-lg">
-                  {o.together}
-                </Reveal>
-              ) : null}
-            </div>
-          </FormSection>
-        ))}
-      </section>
 
-      <FormSection form="mongodb" className={tall}>
-        <div className={col}>
-          <Reveal as="h2" className="text-4xl font-semibold tracking-display sm:text-5xl">
-            {o.liveData.title}
-          </Reveal>
-          <Reveal as="p" delay={180} className="mt-5 text-steel sm:text-lg">
-            {o.liveData.body}
-          </Reveal>
-        </div>
-      </FormSection>
 
       {(["palantir", "servicenow"] as const).map((slug) => {
         const p = partnerPages[slug];
@@ -110,7 +75,16 @@ export function PartnersOverview() {
         );
       })}
 
-      <Closing />
+      <FormSection form="mongodb" className={tall}>
+        <div className={col}>
+          <Reveal as="h2" className="text-4xl font-semibold tracking-display sm:text-5xl">
+            {o.liveData.title}
+          </Reveal>
+          <Reveal as="p" delay={180} className="mt-5 text-steel sm:text-lg">
+            {o.liveData.body}
+          </Reveal>
+        </div>
+      </FormSection>
     </div>
   );
 }
@@ -221,30 +195,6 @@ export function PartnerDetail({ page }: { page: PartnerPage }) {
         </div>
       </FormSection>
 
-      <Closing />
     </div>
-  );
-}
-
-function Closing() {
-  return (
-    <FormSection form="mark" className="flex min-h-[70svh] flex-col justify-center py-24">
-      <div className={col}>
-        <Reveal as="h2" className="text-4xl font-semibold tracking-display sm:text-6xl">
-          Start with seven questions.
-        </Reveal>
-        <Reveal as="p" delay={160} className="mt-4 text-lg text-steel">
-          7 questions. Instant personalized report. No call needed.
-        </Reveal>
-        <Reveal delay={300} className="mt-8">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href="/assessment">Take the readiness assessment</ButtonLink>
-            <ButtonLink href="/contact" variant="secondary">
-              Book a consultation
-            </ButtonLink>
-          </div>
-        </Reveal>
-      </div>
-    </FormSection>
   );
 }

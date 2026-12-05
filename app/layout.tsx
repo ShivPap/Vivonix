@@ -5,6 +5,8 @@ import { site } from "@/content/site";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { FooterGate } from "@/components/layout/FooterGate";
+import { AmbientMount } from "@/components/fx/AmbientMount";
+import { PageEnter } from "@/components/fx/PageEnter";
 import { ExperienceRoot, PreloaderCounter } from "@/components/canvas/ExperienceRoot";
 
 const grotesk = Schibsted_Grotesk({
@@ -63,6 +65,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <ExperienceRoot />
+        <AmbientMount />
+        <PageEnter />
         <PreloaderCounter />
         <Header />
         <main id="main" data-hide-during-intro className="relative z-10">

@@ -11,6 +11,9 @@ import { completeTask, registerStartupTasks, trackAssetLoads } from "@/lib/loadi
 import { IntroDirector, PreloaderMark } from "./Preloader3D";
 import { HomeWorld } from "./HomeWorld";
 import { FormsWorld } from "./FormsWorld";
+import { ZoneWorld } from "./ZoneWorld";
+import { ZonesWorld } from "./ZonesWorld";
+import { AmbientWorld } from "./AmbientWorld";
 import { Transition } from "./TransitionEffect";
 import { NIGHT } from "./colors";
 import { prepareCityTextures } from "./cityMaterials";
@@ -71,7 +74,7 @@ export default function Experience() {
     >
       <Canvas
         flat
-        shadows
+        shadows={tier === "high"}
         dpr={dprFor(tier, isMobile)}
         frameloop={active ? "always" : "never"}
         gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
@@ -86,7 +89,12 @@ export default function Experience() {
         <Suspense fallback={null}>
           <SceneEnvironment />
           {scenes.home ? <HomeWorld /> : null}
-          {scenes.forms && !scenes.home ? <FormsWorld /> : null}
+          {scenes.forms && !scenes.home && !scenes.zone && !scenes.zones ? <FormsWorld /> : null}
+          {scenes.zone && !scenes.home ? <ZoneWorld /> : null}
+          {scenes.zones && !scenes.home && !scenes.zone ? <ZonesWorld /> : null}
+          {scenes.ambient && !scenes.home ? (
+            <AmbientWorld ownCamera={!scenes.zone && !scenes.zones && !scenes.forms} floorY={scenes.zone || scenes.zones ? -0.11 : scenes.forms ? -2.6 : -1.4} />
+          ) : null}
           {introRunning ? <PreloaderMark /> : null}
           <Startup />
         </Suspense>

@@ -32,7 +32,7 @@ export function StoryIndicator({ onJump, onStep }: { onJump: (k: number) => void
 
   return (
     <div data-hide-during-intro>
-      <nav aria-label="Home page sections" className="fixed right-6 top-1/2 z-30 hidden -translate-y-1/2 rounded-[4px] border border-steel/15 bg-night/55 px-4 py-4 backdrop-blur-md lg:block xl:right-8">
+      <nav aria-label="Home page sections" className="story-text fixed right-6 top-1/2 z-30 hidden -translate-y-1/2 lg:block xl:right-8">
         <div className="flex gap-4">
           <ol className="space-y-2.5 text-right">
             {stops.map((s, i) => (

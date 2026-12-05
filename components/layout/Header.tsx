@@ -15,7 +15,6 @@ const MENU = [
   { label: "Services", href: "/services" },
   { label: "Industries", href: "/industries" },
   { label: "Readiness assessment", href: "/assessment" },
-  { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -91,8 +90,9 @@ export function Header() {
         className={`fixed inset-0 z-40 bg-night/88 backdrop-blur-xl transition-opacity duration-500 ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
         <div className="mx-auto grid h-full max-w-[1440px] grid-rows-[1fr_auto] px-4 pb-8 pt-28 sm:px-8 lg:grid-cols-[1fr_22rem] lg:grid-rows-1 lg:gap-16 lg:pb-16">
-          <nav aria-label="Site" className="flex flex-col justify-center overflow-y-auto">
-            <ul>
+          {/* Centred with auto margins, not justify-center, so a tall list scrolls instead of clipping its first item. */}
+          <nav aria-label="Site" className="flex min-h-0 flex-col overflow-y-auto">
+            <ul className="my-auto py-2">
               {MENU.map((item, i) => {
                 const active = pathname === item.href;
                 return (
@@ -103,7 +103,7 @@ export function Header() {
                         href={item.href}
                         onClick={() => setOpenOn(null)}
                         aria-current={active ? "page" : undefined}
-                        className="group flex items-baseline justify-between gap-6 py-2.5 text-[2rem] font-semibold leading-none tracking-display text-mist/80 transition-colors hover:text-mist sm:py-3 sm:text-5xl lg:text-6xl"
+                        className="group flex items-baseline justify-between gap-6 py-2.5 text-[1.9rem] font-semibold leading-[1.05] tracking-display text-mist/80 transition-colors hover:text-mist sm:py-3 sm:text-[2.6rem] lg:text-[3.2rem]"
                       >
                         <span className="transition-transform duration-500 group-hover:translate-x-3">{item.label}</span>
                         <span

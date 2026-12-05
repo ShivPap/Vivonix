@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "node scripts/copy-gpu-benchmarks.mjs"
+    "postinstall": "node scripts/copy-gpu-benchmarks.mjs",
+    "test:gesture": "node --experimental-strip-types --no-warnings scripts/test-gesture.mts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
